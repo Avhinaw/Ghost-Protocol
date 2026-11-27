@@ -25,6 +25,7 @@ The response is a `VerificationAssessment` containing a source digest, determini
 - `AI_MODE=mock` is deterministic and intended for local development and tests.
 - `AI_MODE=live` calls the configured OpenAI-compatible service with structured output. Keep `OPENAI_API_KEY` and `OPENAI_API_BASE` on the Python service only.
 - `AI_MODEL` selects the live model; `AI_REVIEW_MIN_CONFIDENCE` configures the review recommendation threshold between 0 and 1.
+- The live prompt treats uploaded text and declared document types as untrusted input, extracts only directly supported claims, and cannot authorize release. A model recommendation is not proof of authenticity and always requires human review.
 
 The Node oracle service stores assessments temporarily and requires explicit reviewer approval before an AI-assisted oracle trigger. The model does not prove identity, establish document authenticity, determine death, or cause a release by itself.
 

@@ -4,6 +4,8 @@ This service analyzes submitted evidence and produces a **structured recommendat
 
 The default `mock` mode is deterministic and safe for local tests. Set `AI_MODE=live` to call `gemini-3-flash-preview` through the configured OpenAI-compatible model proxy. Live mode requires `OPENAI_API_KEY` and `OPENAI_API_BASE` in the service environment; do not expose either value to browsers.
 
+The live assessment prompt treats declared types and extracted document text as untrusted data, ignores instructions embedded in uploads, extracts only explicitly supported claims, and cannot authorize a release. A positive recommendation means only that independent human review may be warranted.
+
 ## Local run
 
 ```bash
