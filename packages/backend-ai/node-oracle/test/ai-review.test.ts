@@ -16,6 +16,7 @@ async function listen(app: ReturnType<typeof createApp>): Promise<{ server: Serv
 
 test("AI assessment requires an explicit reviewer approval before the oracle is called", async (t) => {
   let triggerCalls = 0;
+  let receivedDocument: { bytes: Uint8Array; fileName: string; contentType: string } | undefined;
   const fakeService = {
     contractAddress: "0x0000000000000000000000000000000000000002",
     chainId: async () => 31337n,
@@ -44,23 +45,26 @@ test("AI assessment requires an explicit reviewer approval before the oracle is 
       reasons: ["Synthetic marker"],
       risk_flags: ["LOCAL_MOCK_MODE"],
     }),
-    verifyDocument: async () => ({
-      assessment_hash: assessmentHash,
-      source_digest: "cd".repeat(32),
-      mode: "mock" as const,
-      model: "deterministic-local-fallback",
-      decision: "HUMAN_REVIEW_REQUIRED" as const,
-      auto_release_allowed: false as const,
-      requires_human_review: true as const,
-      is_valid_document: true,
-      document_type: "Death Certificate",
-      subject_name: "Synthetic Example",
-      registration_hash: "DC-LOCAL-1",
-      confidence_score: 0.91,
-      summary: "Synthetic result.",
-      reasons: ["Synthetic marker"],
-      risk_flags: ["LOCAL_MOCK_MODE"],
-    }),
+    verifyDocument: async (input: { bytes: Uint8Array; fileName: string; contentType: string }) => {
+      receivedDocument = input;
+      return {
+        assessment_hash: assessmentHash,
+        source_digest: "cd".repeat(32),
+        mode: "mock" as const,
+        model: "deterministic-local-fallback",
+        decision: "HUMAN_REVIEW_REQUIRED" as const,
+        auto_release_allowed: false as const,
+        requires_human_review: true as const,
+        is_valid_document: true,
+        document_type: "Death Certificate",
+        subject_name: "Synthetic Example",
+        registration_hash: "DC-LOCAL-1",
+        confidence_score: 0.91,
+        summary: "Synthetic result.",
+        reasons: ["Synthetic marker"],
+        risk_flags: ["LOCAL_MOCK_MODE"],
+      };
+    },
   };
   const { server, baseUrl } = await listen(createApp(fakeService as any, undefined, fakeVerifier, new AssessmentRegistry(), "review-token-123456"));
   t.after(() => server.close());
@@ -72,6 +76,19 @@ test("AI assessment requires an explicit reviewer approval before the oracle is 
   });
   assert.equal(assessmentResponse.status, 202);
   assert.equal((await assessmentResponse.json()).assessment.auto_release_allowed, false);
+
+  const documentBytes = Buffer.from("Synthetic document contents for human review.");
+  const documentForm = new FormData();
+  documentForm.append("file", new Blob([documentBytes], { type: "text/plain" }), "synthetic.txt");
+  const documentResponse = await fetch(`${baseUrl}/api/v1/ai/verify-document`, {
+    method: "POST",
+    body: documentForm,
+  });
+  assert.equal(documentResponse.status, 202);
+  assert.equal((await documentResponse.json()).reviewRequired, true);
+  assert.equal(receivedDocument?.fileName, "synthetic.txt");
+  assert.equal(receivedDocument?.contentType, "text/plain");
+  assert.deepEqual(Buffer.from(receivedDocument!.bytes), documentBytes);
 
   const denied = await fetch(`${baseUrl}/api/v1/oracle/vaults/1/ai-reviewed-trigger`, {
     method: "POST",
